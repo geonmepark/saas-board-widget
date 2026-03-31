@@ -1,93 +1,84 @@
-# kumhotire_widget
+# SaaS Board Widget
 
+이커머스 플랫폼(Cafe24)에 임베딩되는 SaaS형 게시판 위젯 시스템입니다.
+관리자 대시보드에서 게시판을 생성·관리하고, SDK 스크립트 한 줄로 쇼핑몰에 위젯을 삽입할 수 있습니다.
 
+## 기술 스택
 
-## Getting started
+React 19 · TypeScript · Vite · Zustand · React Query · React Hook Form · Zod · Tiptap · Radix UI · Tailwind CSS · Styled Components
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+---
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 리포지토리에서 자세히 봐주었으면 하는 부분
 
-## Add your files
+### 1. SDK 임베딩 아키텍처 — iframe 병렬 로딩과 Race Condition 처리
 
-* [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+`./src/embed/sdk.ts`에서 iframe 기반 위젯 임베딩을 구현했습니다.
 
-```
-cd existing_repo
-git remote add origin https://gitlab.com/entwizSoft/kumhotire_widget.git
-git branch -M main
-git push -uf origin main
-```
+- **iframe 생성과 토큰 검증을 병렬 처리**하여 위젯 로딩 속도를 최적화했습니다. iframe을 먼저 생성해 로딩을 시작하고, 동시에 세션 토큰을 검증합니다.
+- iframe이 먼저 준비되어 `IFRAME_READY` 메시지를 보냈지만 토큰 검증이 아직 안 끝난 경우를 `pendingIframeReadyMap`으로 처리하여 **Race Condition을 방지**했습니다.
+- Cafe24 비동기 API 대기 시 **지수 백오프(Exponential Backoff)** 를 적용했습니다 (10ms → 1.5배 증가 → 200ms 상한).
+- `sessionTokenMap`으로 위젯별 토큰을 독립 관리하여 **한 페이지에 여러 위젯이 동시에 동작**할 수 있습니다.
 
-## Integrate with your tools
+### 2. Type-Safe 템플릿 레지스트리 패턴
 
-* [Set up project integrations](https://gitlab.com/entwizSoft/kumhotire_widget/-/settings/integrations)
+`./src/features/widget/components/templates/templateRegistry.tsx`에서 TypeScript `as const satisfies`를 활용한 템플릿 등록 시스템을 구현했습니다.
 
-## Collaborate with your team
+- 각 템플릿(Gallery, Table, Group, Community)의 컴포넌트·설정 패널·기본값·아이콘을 하나의 레지스트리 객체에 등록합니다.
+- `as const satisfies Record<string, TemplateRegistryItem>`으로 **타입 안전성을 보장하면서도 리터럴 타입을 유지**합니다.
+- 새 템플릿 추가 시 레지스트리에 한 항목만 추가하면 되어 switch문이나 문자열 기반 분기가 필요 없습니다.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+### 3. iframe ↔ 부모 페이지 양방향 URL 동기화
 
-## Test and Deploy
+`./src/features/widget/hooks/useParentUrlSync.ts`에서 iframe과 부모 페이지 간의 URL 상태를 양방향으로 동기화했습니다.
 
-Use the built-in continuous integration in GitLab.
+- **3가지 동기화 방향**을 처리합니다: (1) 부모 → iframe 초기 로드, (2) iframe → 부모 내비게이션, (3) 부모 → iframe 브라우저 뒤로가기.
+- `sellkit-` 접두사로 위젯 파라미터를 네임스페이스화하여 부모 페이지의 파라미터와 충돌을 방지합니다.
+- `initialLoadRef` 플래그로 초기 로드 시 무한 루프를 방지합니다.
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+### 4. React Query + Zustand 이중 캐싱 전략
 
-***
+`./src/features/widget/hooks/useWebWidgetConfig.ts`에서 서버 데이터를 두 레이어로 관리합니다.
 
-# Editing this README
+- React Query로 HTTP 캐싱을 하고, fetch 성공 시 `useEffect`로 Zustand 스토어에 자동 동기화합니다.
+- 이를 통해 React Query의 캐시 무효화·리페칭 장점과 Zustand의 전역 접근 장점을 동시에 활용합니다.
+- `enabled: !!widgetUID`로 조건부 fetching을 적용하여 불필요한 요청을 방지합니다.
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+### 5. iframe 높이 자동 조절 — Double rAF + ResizeObserver
 
-## Suggestions for a good README
+`./src/features/widget/hooks/useIframeHeight.ts`에서 iframe 높이를 콘텐츠에 맞게 자동 조절합니다.
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+- **Double `requestAnimationFrame`** 패턴으로 CSS 재계산과 레이아웃 안정화를 기다린 후 높이를 측정합니다.
+- `ResizeObserver`(콘텐츠 변경 감지)와 `window resize`(뷰포트 변경 감지)를 병행하여 모든 리사이즈 시나리오를 커버합니다.
+- 디바운스로 resize 이벤트 폭주 시 `postMessage` 과다 호출을 방지합니다.
 
-## Name
-Choose a self-explaining name for your project.
+### 6. 다중 테넌트 API 클라이언트 — 동적 baseURL 라우팅
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+`./src/shared/api/client.ts`에서 하나의 코드베이스로 여러 클라이언트(테넌트)를 지원합니다.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- `BOARD_API_MAP`에 클라이언트별 API 엔드포인트를 매핑하고, Axios 인터셉터가 요청 시점에 `baseURL`을 동적으로 교체합니다.
+- `detectClientIdFromBaseUrl()`로 SDK 없이도 CMS 환경에서 클라이언트를 자동 감지합니다.
+- Protected/Public 클라이언트를 분리하여 인증 컨텍스트 누수를 방지합니다.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### 7. 크로스 도메인 메시지 타입 가드
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+`./src/shared/types/messages.ts`에서 `postMessage`로 수신되는 메시지의 타입 안전성을 보장합니다.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+- `isQueryInvalidationMessage()` 타입 가드 함수로 `unknown` 타입의 메시지를 런타임에서 검증하고, TypeScript의 `type predicate`로 이후 코드에서 타입 추론을 자동으로 제공합니다.
+- 이를 통해 iframe 간 React Query 캐시 무효화 메시지를 타입 안전하게 처리합니다.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### 8. Feature 기반 모듈 구조 + Query Key Factory
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+`./src/features/` 하위에 auth, board, post, widget, comment, cafe24를 독립 모듈로 구성했습니다.
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- 각 feature는 `api/`, `hooks/`, `*.endpoints.ts`, `*.qk.ts`로 계층화되어 있습니다.
+- Query Key Factory 패턴(`post.qk.ts`)으로 계층적 쿼리 키를 관리하여 React Query의 자동 캐시 무효화를 활용합니다.
+- barrel export(`index.ts`)로 `import { usePostList, postApi } from '@/features/post'` 형태의 깔끔한 임포트를 지원합니다.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+### 9. Zod 스키마 + 조건부 Refinement를 활용한 설정 검증
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+`./src/features/widget/components/templates/GalleryTemplate/gallery.config.ts`에서 위젯 설정값을 런타임에 검증합니다.
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- TypeScript 인터페이스와 Zod 스키마를 병행하여 컴파일 타임 + 런타임 타입 안전성을 확보합니다.
+- `refine()`으로 크로스 필드 검증을 구현했습니다 (예: `useTitle`이 true이면 `title`이 비어있으면 안 됨).
+- 반응형 컬럼 설정(`columnsPC`, `columnsTablet`, `columnsMobile`)으로 디바이스별 레이아웃을 설정 레벨에서 지원합니다.

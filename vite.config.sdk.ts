@@ -3,14 +3,14 @@ import { defineConfig } from "vite";
 /**
  * SDK 전용 빌드 설정
  * 사용법: yarn build:sdk
- * 결과물: dist-sdk/sellkit_board_SDK.js
+ * 결과물: dist-sdk/board_SDK.js
  */
 export default defineConfig({
   build: {
     lib: {
       entry: "./src/embed/sdk.ts",
-      name: "SellkitWidget",
-      fileName: () => "sellkit_board_SDK.js", // .js 확장자로 빌드
+      name: "BoardWidget",
+      fileName: () => "board_SDK.js", // .js 확장자로 빌드
       formats: ["umd"], // UMD 포맷으로만 빌드 (브라우저 직접 로드 가능)
     },
     outDir: "dist-sdk", // SDK 전용 빌드 폴더
