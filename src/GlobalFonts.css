@@ -1,0 +1,32 @@
+@font-face {
+  font-family: "SUIT";
+  font-weight: 700;
+  src:
+    local("SUIT Bold"),
+    url(./assets/fonts/SUIT-Bold.woff2) format("woff2"),
+    url(./assets/fonts/SUIT-Bold.woff) format("woff");
+}
+@font-face {
+  font-family: "SUIT";
+  font-weight: 600;
+  src:
+    local("SUIT SemiBold"),
+    url(./assets/fonts/SUIT-SemiBold.woff2) format("woff2"),
+    url(./assets/fonts/SUIT-SemiBold.woff) format("woff");
+}
+@font-face {
+  font-family: "SUIT";
+  font-weight: 500;
+  src:
+    local("SUIT Medium"),
+    url(./assets/fonts/SUIT-Medium.woff2) format("woff2"),
+    url(./assets/fonts/SUIT-Medium.woff) format("woff");
+}
+@font-face {
+  font-family: "SUIT";
+  font-weight: 400;
+  src:
+    local("SUIT Regular"),
+    url(./assets/fonts/SUIT-Regular.woff2) format("woff2"),
+    url(./assets/fonts/SUIT-Regular.woff) format("woff");
+}
